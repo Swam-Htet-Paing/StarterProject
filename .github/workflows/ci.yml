@@ -1,3 +1,23 @@
+# ============================================================================
+# TODO - Session 5: your first Continuous Integration pipeline
+# ============================================================================
+# Rename to `.github/workflows/ci.yml` and implement:
+#
+#   trigger:  pull_request -> main, and push -> main
+#   steps:    checkout -> setup-dotnet 8 -> restore -> build
+#             -> unit tests -> integration tests -> coverage report
+#
+# Then wire the job into Branch Protection as a Required Status Check so a red
+# pipeline physically blocks the merge button. Red build = stop and fix first (the Second Way).
+#
+# Later sessions extend this same file:
+#   Session 7  - CodeQL (SAST), a dependency scan that really fails the job,
+#                Trivy image scan and SBOM
+#   Session 8  - build provenance, push to the registry, release-please
+#                versioning (caching and reusable workflows: online reading)
+#   Session 9  - deploy to Staging, smoke tests
+#   Session 10 - database migrations and the Production approval gate
+# ============================================================================
 name: CI
 
 on:
@@ -16,7 +36,7 @@ concurrency:
 
 defaults:
   run:
-    shell: bash
+    shell: bash          # you will find out why after the break
 
 env:
   DOTNET_NOLOGO: true
@@ -48,7 +68,6 @@ jobs:
 
       - name: Build
         run: dotnet build DevOpsLab.sln --configuration Release --no-restore
-
       - name: Unit tests
         run: >
           dotnet test tests/DevOpsLab.UnitTests
@@ -99,40 +118,39 @@ jobs:
             coverage/
           if-no-files-found: ignore
           retention-days: 14
-
   sast:
-    name: sast
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      security-events: write
-      actions: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      name: sast
+      runs-on: ubuntu-24.04
+      timeout-minutes: 30
+      permissions:
+        contents: read
+        security-events: write        # upload results to the Security tab
+        actions: read
 
-      - name: Initialise CodeQL
-        uses: github/codeql-action/init@v4
-        with:
-          languages: csharp
-          build-mode: none
+      steps:
+        - name: Checkout
+          uses: actions/checkout@v7
 
-      - name: Analyse
-        uses: github/codeql-action/analyze@v4
-        with:
-          category: "/language:csharp"
+        - name: Initialise CodeQL
+          uses: github/codeql-action/init@v4
+          with:
+            languages: csharp
+            build-mode: none
 
+        - name: Analyse
+          uses: github/codeql-action/analyze@v4
+          with:
+            category: "/language:csharp"
   supply-chain:
+
     name: supply-chain
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Trivy's database cache lives OUTSIDE the checkout, or the secret scan
-      # would read it.
       - name: Locate the Trivy cache
         run: echo "TRIVY_CACHE_DIR=$RUNNER_TEMP/trivy-cache" >> "$GITHUB_ENV"
 
@@ -158,7 +176,6 @@ jobs:
           --severity HIGH,CRITICAL
           --exit-code 1
           .
-
       - name: Build image
         id: build
         run: docker build -t devopslab-api:ci .
@@ -187,37 +204,38 @@ jobs:
 
       - name: Upload SBOM
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v4
         with:
           name: sbom-${{ github.run_number }}-${{ github.run_attempt }}
           path: sbom/
           if-no-files-found: ignore
           retention-days: 90
-
-      - name: Package release candidate
-        if: steps.build.outcome == 'success'
+      # Build Once. On main only: hand the image that was just built and
+      # scanned, and its SBOM, to the publish job. Kept one day: a hand-over.
+      - name: Save the scanned image (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           mkdir -p release-candidate
           docker save devopslab-api:ci | gzip > release-candidate/image.tar.gz
-          cp sbom/devopslab-api.cdx.json release-candidate/devopslab-api.cdx.json
+          cp sbom/devopslab-api.cdx.json release-candidate/
 
-      - name: Upload release candidate
-        if: steps.build.outcome == 'success'
+      - name: Upload the release candidate (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v6
         with:
           name: release-candidate-${{ github.run_id }}
           path: release-candidate/
           retention-days: 1
-
+          overwrite: true
   release:
     name: release
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write
-      pull-requests: write
-      issues: write
+      contents: write               # tags, releases, CHANGELOG commits
+      pull-requests: write          # the release PR
+      issues: write                 # labels on the release PR
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       version: ${{ steps.release.outputs.version }}
@@ -228,7 +246,6 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-
   publish:
     name: publish
     needs: [build-and-test, sast, supply-chain, release]
@@ -237,12 +254,15 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      packages: write
-      id-token: write
-      attestations: write
+      packages: write               # push to ghcr.io with GITHUB_TOKEN
+      id-token: write               # OIDC token for the signing certificate
+      attestations: write           # store the attestations
+
+    # What every later job deploys: the image name and the digest - never a tag.
     outputs:
       image: ${{ steps.name.outputs.image }}
       digest: ${{ steps.push.outputs.digest }}
+
     steps:
       - name: Download the release candidate
         uses: actions/download-artifact@v8
@@ -272,6 +292,7 @@ jobs:
           IMAGE: ${{ steps.name.outputs.image }}
           RELEASE_CREATED: ${{ needs.release.outputs.release_created }}
           VERSION: ${{ needs.release.outputs.version }}
+
         run: |
           sha_tag="sha-${GITHUB_SHA::7}"
           docker tag devopslab-api:ci "$IMAGE:$sha_tag"
@@ -281,6 +302,8 @@ jobs:
             docker tag devopslab-api:ci "$IMAGE:$VERSION"
             docker push "$IMAGE:$VERSION"
           fi
+
+
           ref="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$sha_tag")"
           digest="${ref#*@}"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
@@ -294,8 +317,7 @@ jobs:
             echo "| **Digest** | \`$digest\` |"
             echo "| Commit | \`$GITHUB_SHA\` |"
           } >> "$GITHUB_STEP_SUMMARY"
-
-      # SLSA build provenance: a signed statement that THIS workflow, from THIS
+            # SLSA build provenance: a signed statement that THIS workflow, from THIS
       # commit of THIS repository, produced THIS digest.
       - name: Attest build provenance
         uses: actions/attest@v4
@@ -314,6 +336,9 @@ jobs:
           sbom-path: release-candidate/devopslab-api.cdx.json
           push-to-registry: true
           create-storage-record: false
+
+
+      
 
   deploy-staging:
     name: deploy-staging
@@ -351,8 +376,6 @@ jobs:
           ASPNETCORE_ENVIRONMENT: ${{ vars.ASPNETCORE_ENVIRONMENT }}
         run: bash scripts/deploy.sh staging "$IMAGE_REF"
 
-      # THE STOP CONDITION. Non-zero exit = this job fails = nothing that
-      # `needs` it ever starts.
       - name: Smoke test on Staging
         run: bash scripts/smoke-test.sh "$BASE_URL" --timeout 120
 
