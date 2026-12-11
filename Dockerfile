@@ -30,7 +30,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:8.0-noble AS runtime
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --only-upgrade libc6 \
+    && apt-get install -y --no-install-recommends --only-upgrade libc6 \
     && rm -rf /var/lib/apt/lists/*
 
 # 8080, not 80: a non-root process cannot bind a port below 1024.
