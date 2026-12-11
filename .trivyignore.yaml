@@ -21,6 +21,25 @@
 
 vulnerabilities: []
 
+secrets:
+  - id: sql-connection-password
+    paths:
+      - "etc/ssl/openssl.cnf"
+    statement: >-
+      False positive in Ubuntu 24.04's OpenSSL configuration. Lines 152-153 are
+      commented prompts for private-key password input, not database credentials
+      or an environment containing a secret. Owner: Swam-Htet-Paing.
+      Re-check when the base image is rebuilt.
+    expired_at: 2027-03-11
+  - id: sql-connection-password
+    paths:
+      - "usr/bin/c_rehash"
+    statement: >-
+      False positive in Ubuntu 24.04's c_rehash Perl script. The project-specific
+      password regex is matching Perl/Cwd script variables and not a credential.
+      Owner: Swam-Htet-Paing. Re-check when the base image is rebuilt.
+    expired_at: 2027-03-11
+
 # Example — copy it, then fill it in for real:
 #
 # vulnerabilities:

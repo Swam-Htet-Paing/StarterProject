@@ -26,8 +26,12 @@ RUN dotnet publish src/DevOpsLab.WebApi/DevOpsLab.WebApi.csproj \
 
 
 # --- Stage 2: runtime --------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:8.0-noble-chiseled-extra AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:8.0-noble AS runtime
 WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade libc6 \
+    && rm -rf /var/lib/apt/lists/*
 
 # 8080, not 80: a non-root process cannot bind a port below 1024.
 ENV ASPNETCORE_HTTP_PORTS=8080
