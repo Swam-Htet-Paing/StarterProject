@@ -19,8 +19,16 @@
 # finding. An exception lives here, in a reviewed file, or nowhere.
 # =============================================================================
 
-vulnerabilities: []
-
+vulnerabilities:
+  - id: CVE-2026-136270
+    purls:
+      - "pkg:deb/ubuntu/libc6@2.39-0ubuntu8.9"
+    statement: >-
+      Fixed in Ubuntu 2.39-0ubuntu8.13, but the .NET 8 base image is end of
+      support and not rebuilt. The flaw concerns AT_SECURE programs; no setuid
+      or setgid files were found in the image, and the API runs as non-root.
+      Owner: Swam-Htet-Paing. Follow-up: move to .NET 10.
+    expired_at: 2027-01-11
 # Example — copy it, then fill it in for real:
 #
 # vulnerabilities:
