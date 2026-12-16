@@ -5,7 +5,7 @@
 | Host port                  | 8080                            | 8081 (`API_PORT`)                                                                                                 | 8082                      | environment **variable** |
 | Database password          | `.env` (git-ignored)          | `MSSQL_SA_PASSWORD`                                                                                               | `MSSQL_SA_PASSWORD`     | environment **secret**   |
 | Database                   | Compose volume `devopslab_…` | volume `devopslab-staging_mssql-data`                                                                             | its own volume            | —                             |
-| Image                      | built locally                   | `ghcr.io/swam-htet-paing/starterproject@sha256:fb5c87e431e7861a6631c3243911a5a7cfdcdd2e4425e3a986af529be6cba1f6`  | **the same digest** | `publish` job output         |
+| Image                      | built locally                   | `ghcr.io/swam-htet-paing/starterproject@sha256:bb94b0481b40846b9a02662d5621d677acc428c856527a37afac12de2b4def40`  | **the same digest** | `publish` job output         |
 
 ## How a change reaches Staging
 
