@@ -24,6 +24,8 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             .IsRequired();
 
         builder.Property(p => p.StockQuantity).IsRequired();
+        builder.Property(p => p.OnHandQuantity);
+        builder.Property(p => p.ReservedQuantity);
         builder.Property(p => p.IsActive).IsRequired();
         builder.Property(p => p.CreatedAtUtc).IsRequired();
 
