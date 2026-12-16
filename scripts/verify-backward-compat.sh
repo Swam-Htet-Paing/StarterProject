@@ -43,14 +43,11 @@ fi
 [ -f "$COMPOSE_FILE" ] || { echo "FAIL  $COMPOSE_FILE not found - run from the repository root." >&2; exit 1; }
 [ -f "$SMOKE" ] || { echo "FAIL  $SMOKE not found." >&2; exit 1; }
 
-# Compose resolves the api image before running compose ps/run. Export the
-# old digest so every Compose operation in this script has the required value.
-export IMAGE="$OLD_REF"
-
 PROJECT="devopslab-$ENVIRONMENT"
 NAME="$PROJECT-compat-old"
 compose() { docker compose -p "$PROJECT" -f "$COMPOSE_FILE" "$@"; }
 
+export IMAGE="$OLD_REF"
 current_cid="$(compose ps -q api | head -n 1)"
 [ -n "$current_cid" ] || { echo "FAIL  $PROJECT is not running - deploy it first." >&2; exit 1; }
 current="$(docker inspect --format '{{.Config.Image}}' "$current_cid")"
