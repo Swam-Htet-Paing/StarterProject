@@ -38,6 +38,8 @@ public sealed class Product
     public int StockQuantity { get; private set; }
     public bool IsActive { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
+    public int? OnHandQuantity { get; private set; }
+    public int? ReservedQuantity { get; private set; }
 
     public static Product Create(Guid categoryId, string sku, string name, decimal price, int stockQuantity)
     {
