@@ -19,13 +19,12 @@ Team: _1_____________________   Authors: Swam-Htet-Paing, Min Kaung San, Thar Li
 **What would happen if we did it in one step and then rolled the image back?**
 Dropping `StockQuantity` would break the previous application because it reads and writes `StockQuantity`. Product requests, reserve requests and stock checks can fail after the rollback.
 
-
 ## 2. Phase 1 · Expand
 
 |                              |                                                             |
 | ---------------------------- | ----------------------------------------------------------- |
 | Pull request title           | `feat(Inventory): add onhand and reserved units (expand)` |
-| Migration name               | AddOnHandAndReservedUnits                                   |
+| Migration name               | ExpandInventory                                             |
 | DDL we expect EF to generate | `ALTER TABLE Products ADD …`                             |
 | Nullable? Default?           | Nullable                                                    |
 | Application behaviour change | **None**                                              |

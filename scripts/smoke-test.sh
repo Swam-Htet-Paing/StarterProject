@@ -10,6 +10,11 @@
 # pretty output.
 set -uo pipefail
 
+CURL_DISCARD=/dev/null
+case "${OSTYPE:-}" in
+  msys*|cygwin*) CURL_DISCARD=NUL ;;
+esac
+
 BASE="${1:-}"
 [ -n "$BASE" ] || { echo "usage: smoke-test.sh <base-url> [--timeout SECONDS]"; exit 2; }
 BASE="${BASE%/}"
@@ -27,8 +32,15 @@ pass=0; fail=0
 ok()   { pass=$((pass+1)); printf '  \033[1;32mPASS\033[0m  %s\n' "$1"; }
 bad()  { fail=$((fail+1)); printf '  \033[1;31mFAIL\033[0m  %s\n' "$1"; [ -n "${2:-}" ] && printf '        %s\n' "$2"; }
 
-# status <url> -> prints HTTP status code, or 000 if unreachable
-status() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$1" 2>/dev/null || echo 000; }
+# status <url> -> prints HTTP status code, or 000 if the request failed
+status() {
+  local code
+  if code="$(curl -s -o "$CURL_DISCARD" -w '%{http_code}' --max-time 10 "$1" 2>/dev/null)"; then
+    printf '%s\n' "$code"
+  else
+    printf '000\n'
+  fi
+}
 body()   { curl -s --max-time 10 "$1" 2>/dev/null || true; }
 
 printf '\nSmoke test: %s\n\n' "$BASE"
@@ -41,8 +53,10 @@ printf '\nSmoke test: %s\n\n' "$BASE"
 printf '  ....  waiting for readiness (up to %ss)' "$TIMEOUT"
 deadline=$(( $(date +%s) + TIMEOUT ))
 ready=0
+last_ready_code=000
 while [ "$(date +%s)" -lt "$deadline" ]; do
-  if [ "$(status "$BASE/healthz/ready")" = "200" ]; then ready=1; break; fi
+  last_ready_code="$(status "$BASE/healthz/ready")"
+  if [ "$last_ready_code" = "200" ]; then ready=1; break; fi
   printf '.'
   sleep 2
 done
@@ -53,8 +67,10 @@ printf '\n'
 if [ "$ready" -eq 1 ]; then
   ok "readiness  /healthz/ready returned 200"
 else
+  probe_detail="$(curl -sS -o "$CURL_DISCARD" -w 'HTTP %{http_code}' \
+    --max-time 10 "$BASE/healthz/ready" 2>&1 || true)"
   bad "readiness  /healthz/ready did not return 200 within ${TIMEOUT}s" \
-      "Nothing downstream can be trusted. Stopping here."
+      "Last status: $last_ready_code. Final probe: $probe_detail. Nothing downstream can be trusted. Stopping here."
   printf '\n  %d passed, %d failed\n\n' "$pass" "$fail"
   exit 1
 fi
