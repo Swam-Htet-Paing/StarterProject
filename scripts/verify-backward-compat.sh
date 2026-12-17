@@ -23,6 +23,11 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 export MSYS2_ARG_CONV_EXCL='*'
 
+CURL_DISCARD=/dev/null
+case "${OSTYPE:-}" in
+  msys*|cygwin*) CURL_DISCARD=NUL ;;
+esac
+
 ENVIRONMENT="${1:-}"
 OLD_REF="${2:-}"
 COMPAT_PORT="${COMPAT_PORT:-8089}"
@@ -118,7 +123,7 @@ except Exception:
 ' 2>/dev/null || true)"
   [ -n "$id" ] || fail "the previous version created a product but returned no id."
 
-  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$NEW_URL/api/products/$id" 2>/dev/null || true)"
+  code="$(curl -s -o "$CURL_DISCARD" -w '%{http_code}' --max-time 10 "$NEW_URL/api/products/$id" 2>/dev/null || true)"
   [ "$code" = "200" ] || fail "the CURRENT version cannot read a product written by the previous version (HTTP $code). It must tolerate rows where the new column is still empty."
   echo "      created $sku through the old version, read back through the current version"
 else

@@ -8,6 +8,11 @@
 # That number is your deployment's downtime - Session 11 is about making it 0.
 set -uo pipefail
 
+CURL_DISCARD=/dev/null
+case "${OSTYPE:-}" in
+  msys*|cygwin*) CURL_DISCARD=NUL ;;
+esac
+
 URL="${1:-}"
 [ -n "$URL" ] || { echo "usage: watch-url.sh <url> [seconds]"; exit 2; }
 LIMIT="${2:-0}"          # 0 = until Ctrl+C
@@ -22,7 +27,7 @@ report() {
 trap report INT TERM
 
 while :; do
-  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$URL" 2>/dev/null || true)"
+  code="$(curl -s -o "$CURL_DISCARD" -w '%{http_code}' --max-time 2 "$URL" 2>/dev/null || true)"
   [ -n "$code" ] || code="000"
   now="$(date +%H:%M:%S)"
   total=$((total + 1))
