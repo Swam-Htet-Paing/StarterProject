@@ -23,29 +23,28 @@ var app = builder.Build();
 
 // Applies migrations and seed data automatically outside Production.
 // From Session 10 onwards, migrations are promoted through the pipeline instead.
-if (!app.Environment.IsProduction())
+
+// Schema changes are applied by the pipeline, BEFORE this version starts
+// (scripts/deploy.sh runs /app/efbundle from this same image). The application
+// migrates itself only on a developer's machine.
+await using (var scope = app.Services.CreateAsyncScope())
 {
-    // Schema changes are applied by the pipeline, BEFORE this version starts
-    // (scripts/deploy.sh runs /app/efbundle from this same image). The application
-    // migrates itself only on a developer's machine.
-    await using (var scope = app.Services.CreateAsyncScope())
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
+
+    if (app.Environment.IsDevelopment())
     {
-        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
+        await dbContext.Database.MigrateAsync();
+    }
 
-        if (app.Environment.IsDevelopment())
-        {
-            await dbContext.Database.MigrateAsync();
-        }
-
-        // Demo catalogue data: always outside Production; in Production only when
-        // the environment asks for it (variable SEED_DEMO_DATA -> SeedDemoData).
-        if (!app.Environment.IsProduction() || app.Configuration.GetValue<bool>("SeedDemoData"))
-        {
-            await DatabaseSeeder.SeedAsync(dbContext, logger);
-        }
+    // Demo catalogue data: always outside Production; in Production only when
+    // the environment asks for it (variable SEED_DEMO_DATA -> SeedDemoData).
+    if (!app.Environment.IsProduction() || app.Configuration.GetValue<bool>("SeedDemoData"))
+    {
+        await DatabaseSeeder.SeedAsync(dbContext, logger);
     }
 }
+
 
 app.UseApplicationExceptionHandling();
 app.UseSerilogRequestLogging();
