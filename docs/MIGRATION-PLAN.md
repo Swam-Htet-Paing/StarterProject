@@ -1,4 +1,4 @@
-# Migration Plan — `<track>`: `<old column>` → `<new columns>`
+# Migration Plan — `inventory`: `StockQuantity` → `OnHandQuantity, ReservedQuantity`
 
 Copy this file to `docs/MIGRATION-PLAN.md` in your team repository and fill in
 every section. It is reviewed on MS Teams before Session 10 and graded in Lab 4.
