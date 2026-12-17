@@ -30,6 +30,11 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 export MSYS2_ARG_CONV_EXCL='*'
 
+CURL_DISCARD=/dev/null
+case "${OSTYPE:-}" in
+  msys*|cygwin*) CURL_DISCARD=NUL ;;
+esac
+
 # The image we promote is the amd64 image CI built and verified. On an Apple
 # silicon Mac this makes Docker pull and run exactly that, under Rosetta,
 # instead of choosing by host architecture. A no-op on an x64 host.
@@ -140,7 +145,7 @@ cid="$(compose ps -q api | head -n 1)"
 deadline=$(( $(date +%s) + READY_TIMEOUT ))
 ready=0
 while [ "$(date +%s)" -lt "$deadline" ]; do
-  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$BASE_URL/healthz/ready" 2>/dev/null || true)"
+  code="$(curl -s -o "$CURL_DISCARD" -w '%{http_code}' --max-time 5 "$BASE_URL/healthz/ready" 2>/dev/null || true)"
   if [ "$code" = "200" ]; then ready=1; break; fi
   # Fail fast: an api that keeps crashing will not become ready by waiting.
   # (restart: unless-stopped brings it back, so look at the restart count.)

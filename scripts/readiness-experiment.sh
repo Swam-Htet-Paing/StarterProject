@@ -20,12 +20,24 @@
 # =============================================================================
 set -euo pipefail
 
+CURL_DISCARD=/dev/null
+case "${OSTYPE:-}" in
+  msys*|cygwin*) CURL_DISCARD=NUL ;;
+esac
+
 BASE_URL="${1:-http://localhost:8080}"
 DB_SERVICE="${2:-sqlserver}"
 RECOVERY_TIMEOUT="${RECOVERY_TIMEOUT:-120}"
 PROBE_SETTLE="${PROBE_SETTLE:-5}"   # seconds to let one probe cycle run after a change
 
-code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$1" 2>/dev/null || echo 000; }
+code() {
+  local result
+  if result="$(curl -s -o "$CURL_DISCARD" -w '%{http_code}' --max-time 10 "$1" 2>/dev/null)"; then
+    printf '%s\n' "$result"
+  else
+    printf '000\n'
+  fi
+}
 row()  { printf '  %-22s %-16s %s\n' "$1" "$2" "$3"; }
 
 live_url="$BASE_URL/healthz/live"
