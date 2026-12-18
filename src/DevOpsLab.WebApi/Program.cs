@@ -48,6 +48,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 
 app.UseApplicationExceptionHandling();
 app.UseSerilogRequestLogging();
+app.UseChaos();
 
 if (app.Environment.IsDevelopment())
 {
