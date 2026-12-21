@@ -1,7 +1,7 @@
 using System.Text.Json;
 using DevOpsLab.Application.Common;
 using DevOpsLab.Domain.Common;
-
+using Prometheus;
 namespace DevOpsLab.WebApi.Middleware;
 
 /// <summary>
@@ -11,6 +11,12 @@ namespace DevOpsLab.WebApi.Middleware;
 /// </summary>
 public sealed class ExceptionHandlingMiddleware
 {
+    // Every business rule violation, by rule code. The codes are a fixed list
+    // written by us - safe as a label. NEVER use user input as a label value.
+    private static readonly Counter RuleViolations = Metrics.CreateCounter(
+        "devopslab_business_rule_violations_total",
+        "Requests rejected by a business rule, by rule code.",
+        "rule");
     private readonly RequestDelegate _next;
     private readonly ILogger<ExceptionHandlingMiddleware> _logger;
 
@@ -28,6 +34,7 @@ public sealed class ExceptionHandlingMiddleware
         }
         catch (BusinessRuleViolationException ex)
         {
+            RuleViolations.WithLabels(ex.Rule).Inc();
             _logger.LogWarning(ex, "Business rule {Rule} violated on {Path}.", ex.Rule, context.Request.Path);
             await WriteProblemAsync(context, StatusCodes.Status400BadRequest, "Business rule violated", ex.Message, ex.Rule);
         }
